@@ -1,0 +1,7 @@
+{
+  "name": "fractal",
+  "description": "Recursive goal decomposition. State a goal, work on the riskiest unknown first.",
+  "author": {
+    "name": "zhao-weijie"
+  }
+}
