@@ -22,10 +22,28 @@ State lives in .fractal/<tree-name>.json relative to cwd.
 import sys
 import os
 import json
+import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 
-FRACTAL_DIR = Path(".fractal")
+
+def _find_fractal_dir():
+    """Locate .fractal/ dir: $FRACTAL_ROOT > git root > cwd."""
+    env = os.environ.get("FRACTAL_ROOT")
+    if env:
+        return Path(env) / ".fractal"
+    try:
+        root = subprocess.check_output(
+            ["git", "rev-parse", "--show-toplevel"],
+            stderr=subprocess.DEVNULL, text=True
+        ).strip()
+        return Path(root) / ".fractal"
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        pass
+    return Path(".fractal")
+
+
+FRACTAL_DIR = _find_fractal_dir()
 LOCK_TIMEOUT_SEC = 5
 
 
@@ -58,9 +76,25 @@ def next_id(nodes):
     return f"n_{max_num + 1:03d}"
 
 
+def _current_path():
+    return FRACTAL_DIR / ".current"
+
+
+def _set_current(name):
+    try:
+        _current_path().write_text(name)
+    except OSError:
+        pass
+
+
+_tree_override = None  # Set by --tree flag in main()
+
+
 def resolve_tree(explicit=None):
     if explicit:
         return explicit
+    if _tree_override:
+        return _tree_override
     if not FRACTAL_DIR.exists():
         fail("No .fractal/ directory. Run 'fractal.py init' first.")
     trees = [f.stem for f in FRACTAL_DIR.glob("*.json")]
@@ -68,7 +102,14 @@ def resolve_tree(explicit=None):
         fail("No trees found.")
     if len(trees) == 1:
         return trees[0]
-    ok({"trees": trees, "hint": "Multiple trees. Pass name explicitly."})
+    # Multiple trees — check .current marker
+    try:
+        current = _current_path().read_text().strip()
+        if current in trees:
+            return current
+    except OSError:
+        pass
+    ok({"trees": trees, "hint": "Multiple trees. Pass --tree <name> or read a specific tree first."})
 
 
 class LockedTree:
@@ -200,6 +241,7 @@ def cmd_init(args):
     }
     with open(path, "w") as f:
         json.dump(tree, f, indent=2)
+    _set_current(name)
     ok({"created": name, "root": "n_001", "predicate": predicate,
          "max_depth": tree["max_depth"]})
 
@@ -214,6 +256,7 @@ def cmd_read(args):
         stats = {s: sum(1 for n in nodes.values() if n["status"] == s)
                  for s in ("pending", "resolved", "pruned")}
         stats["total"] = len(nodes)
+        _set_current(name)
         print(json.dumps({**data, "_stats": stats, "_name": name}, indent=2))
 
 
@@ -408,10 +451,26 @@ def main():
     cmds = {"init": cmd_init, "read": cmd_read, "add": cmd_add,
             "update": cmd_update, "prune": cmd_prune, "reset": cmd_reset,
             "unlock": cmd_unlock}
-    if len(sys.argv) < 2 or sys.argv[1] not in cmds:
+    args = sys.argv[1:]
+    # Global --version flag
+    if "--version" in args:
+        ok({"version": "1.1.0", "python": sys.version, "fractal_dir": str(FRACTAL_DIR)})
+    # Global --tree flag: extract before dispatching
+    _TREE_OVERRIDE = None
+    if "--tree" in args:
+        idx = args.index("--tree")
+        if idx + 1 < len(args):
+            _TREE_OVERRIDE = args[idx + 1]
+            args = args[:idx] + args[idx + 2:]
+        else:
+            fail("--tree requires a name")
+    if _TREE_OVERRIDE:
+        global _tree_override
+        _tree_override = _TREE_OVERRIDE
+    if not args or args[0] not in cmds:
         print(f"Commands: {', '.join(cmds)}", file=sys.stderr)
         sys.exit(1)
-    cmds[sys.argv[1]](sys.argv[2:])
+    cmds[args[0]](args[1:])
 
 
 if __name__ == "__main__":

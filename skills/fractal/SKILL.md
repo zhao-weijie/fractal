@@ -14,9 +14,17 @@ You have access to a predicate tree tool for recursive goal decomposition. Inste
 
 ## Tool
 
+On first use, detect the Python runtime once by trying `python3 --version`, then `python --version`, then `uv run python --version`. Use whichever succeeds for all subsequent calls. Store the result in a variable and reuse it:
+
+```bash
+FRACTAL="<python-cmd> ${CLAUDE_SKILL_DIR}/scripts/fractal.py"
+$FRACTAL <command> [args]
 ```
-python3 ${CLAUDE_SKILL_DIR}/scripts/fractal.py <command> [args]
-```
+
+### Global flags
+
+- `--tree <name>` — Use a specific tree (avoids ambiguity when multiple trees exist). Can be placed before or after the command.
+- `--version` — Print version, Python info, and resolved `.fractal/` directory.
 
 ### Commands
 
@@ -30,7 +38,7 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/fractal.py <command> [args]
 | `reset` | `reset <node-id> [--deep]` |
 | `unlock`| `unlock [tree-name]` |
 
-Tree name auto-resolves when only one tree exists. All output is JSON. State lives in `.fractal/<tree-name>.json`.
+Tree name auto-resolves when only one tree exists. When multiple trees exist, the most recently initialized or read tree is used by default. All output is JSON. State lives in `.fractal/<tree-name>.json` at the git repository root (or `$FRACTAL_ROOT` if set, or cwd as fallback).
 
 ## How it works
 

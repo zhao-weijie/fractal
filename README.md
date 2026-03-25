@@ -27,7 +27,7 @@ Same operation at every scale.
 
 ## State
 
-One JSON file per tree in `.fractal/` designed to fit easily into context. Each node:
+One JSON file per tree in `.fractal/` at the git repository root (override with `$FRACTAL_ROOT`). Designed to fit easily into context. Each node:
 
 ```json
 {
@@ -46,11 +46,14 @@ File-locked for parallel session safety.
 The agent calls these. You can too:
 
 ```
-fractal.py init <tree-name> <predicate> [--max-depth N]
-fractal.py read [tree-name]
-fractal.py add <parent-id> <predicate> [--risk N]
-fractal.py update <node-id> [--status S] [--conclusion T] [--context T] [--risk N] [--predicate T]
-fractal.py prune <node-id> <reason>
-fractal.py reset <node-id> [--deep]
-fractal.py unlock [tree-name]
+fractal.py [--tree <name>] init <tree-name> <predicate> [--max-depth N]
+fractal.py [--tree <name>] read [tree-name]
+fractal.py [--tree <name>] add <parent-id> <predicate> [--risk N]
+fractal.py [--tree <name>] update <node-id> [--status S] [--conclusion T] [--context T] [--risk N] [--predicate T]
+fractal.py [--tree <name>] prune <node-id> <reason>
+fractal.py [--tree <name>] reset <node-id> [--deep]
+fractal.py [--tree <name>] unlock [tree-name]
+fractal.py --version
 ```
+
+`--tree` is optional — when only one tree exists it auto-resolves. With multiple trees, the most recently used tree is remembered.
